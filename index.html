@@ -470,7 +470,7 @@
         'Велика Бугаївка',
     ];
 
-    const results = ['не застосовувалась', 'обстріляно, не уражено', 'обстріляно, ЗНИЩЕНО', 'вибух'];
+    const results = ['не застосовувалась', 'обстріляно, не уражено', 'обстріляно, уражено', 'обстріляно, ЗНИЩЕНО', 'вибух'];
 
     const uavTypes = ['Герань-1\\Герань-2', 'Гербера', 'Герань-3', 'Невідомий'];
 
@@ -501,12 +501,14 @@
                     return `не уражено`;
                 } else if (this.formData.result === 'обстріляно, ЗНИЩЕНО') {
                     return `ЗНИЩЕНО`;
+                } else if (this.formData.result === 'обстріляно, уражено') {
+                    return 'уражено';
                 }
 
                 return this.formData.result;
             },
             actionName() {
-                if (this.formData.result === 'обстріляно, не уражено') {
+                if (this.formData.result === 'обстріляно, не уражено' || this.formData.result === 'обстріляно, уражено') {
                     return `обстріляно`;
                 } else if (this.formData.result === 'обстріляно, ЗНИЩЕНО') {
                     return `ЗНИЩЕНО`;
@@ -567,14 +569,14 @@
         created() {
             const saved = localStorage.getItem('myFormData');
 
-            console.log(saved);
-
             if (saved) {
                 try {
                     this.formData = Object.assign(this.formData, JSON.parse(saved));
                 } catch (e) { /* ігноруємо */
                 }
             }
+
+            this.formData.date = new Date().toISOString().slice(0, 10);
         },
         watch: {
             formData: {
@@ -695,9 +697,12 @@
                 return text;
             },
             copyData() {
-                this.normalizeNumberData();
+                let text;
 
-                let text = `Підрозділ: ${this.formData.pidrozdil}
+                try {
+                    this.normalizeNumberData();
+
+                    text = `Підрозділ: ${this.formData.pidrozdil}
 Позивний: ${this.formData.pozivniy}
 Н.П.: ${this.formData.naseleniyPunkt}
 Дата: ${this.formData.date}
@@ -707,16 +712,21 @@
 Висота: ${this.formData.height}
 Результат: ${this.resultName}`;
 
-                text += this.getText();
+                    text += this.getText();
 
-                if (this.personelNames) {
-                    text += ` ${this.personelNames}`;
-                }
+                    if (this.personelNames) {
+                        text += ` ${this.personelNames}`;
+                    }
 
-                if (this.showRozxid) {
-                    text += `\n` + this.formData.weapons.map(w => w.consumption.map(c => `${c.ammoType} - ${c.quantity}`))
-                        .reduce((a, b) => a.concat(b))
-                        .join('\n');
+                    if (this.showRozxid) {
+                        text += `\n` + this.formData.weapons.map(w => w.consumption.filter(c => c.ammoType && c.quantity).map(c => `${c.ammoType} - ${c.quantity}`))
+                            .reduce((a, b) => a.concat(b))
+                            .join('\n');
+                    }
+                } catch (e) {
+                    alert('Неможливо скопіювати дані - форма заповнена не повністю!');
+
+                    return;
                 }
 
                 navigator.clipboard.writeText(text).then(() => alert("Дані скопійовано!"));
